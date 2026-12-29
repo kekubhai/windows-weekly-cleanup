@@ -1,6 +1,7 @@
 #Requires -RunAsAdministrator
 param(
     [string]$TaskName = 'WeeklyDiskCleanup',
+    [string]$InstallDir = '',
     [int]$TimeoutMinutes = 40
 )
 
@@ -19,10 +20,18 @@ do {
 $info = Get-ScheduledTaskInfo -TaskName $TaskName
 "STATE=$($t.State) LASTRESULT=$($info.LastTaskResult) LASTRUN=$($info.LastRunTime) NEXT=$($info.NextRunTime)" | Set-Content -LiteralPath $result -Encoding utf8
 
-$logDir = Join-Path $PSScriptRoot 'logs'
+if (-not $InstallDir) { $InstallDir = Join-Path $env:ProgramFiles 'WeeklyDiskCleanup' }
+
+$logCandidates = @(
+    (Join-Path $InstallDir 'logs'),
+    (Join-Path $PSScriptRoot 'logs')
+)
 $log = $null
-if (Test-Path -LiteralPath $logDir) {
-    $log = Get-ChildItem -LiteralPath $logDir -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+foreach ($logDir in $logCandidates) {
+    if (Test-Path -LiteralPath $logDir) {
+        $log = Get-ChildItem -LiteralPath $logDir -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($log) { break }
+    }
 }
 if ($log) {
     "LOGFILE=$($log.FullName)" | Add-Content -LiteralPath $result -Encoding utf8
